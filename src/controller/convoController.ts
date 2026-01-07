@@ -122,7 +122,7 @@ export const assignConvo = async(req: Request<{id:string},{}, assignConvoType>, 
         })
     }
     const convo = await connectionModal.findById(id);
-
+    console.log(convo)
     if(!convo){
          return res.status(404).json({
             success:false,
@@ -132,7 +132,7 @@ export const assignConvo = async(req: Request<{id:string},{}, assignConvoType>, 
     if(convo.status === 'closed'){
          return res.status(400).json({
             success:false,
-            error:"Conversation is closed"
+            error:"Conversation already closed"
         })
     }
 
@@ -179,3 +179,125 @@ export const assignConvo = async(req: Request<{id:string},{}, assignConvoType>, 
     })
 
 }
+export const closeConvo = async(req: Request<{id:string}>, res: Response) => {
+
+    const {id} = req.params
+
+    if(!id){
+         return res.status(400).json({
+            success:false,
+            error:"Invalid request schema"
+        })
+    }
+
+  
+    if(!mongoose.Types.ObjectId.isValid(id)){
+        return res.status(400).json({
+            success:false,
+            error:"Invalid request schema"
+        })
+    } 
+    
+    const convo = await connectionModal.findById(id);
+
+    if(!convo){
+         return res.status(404).json({
+            success:false,
+            error:"Conversation not found"
+        })
+    }
+    if(convo.status !== "open"){
+         return res.status(400).json({
+                success:false,
+                error:"Conversation already closed"
+            })
+    }
+
+     if(req.role === 'admin'){
+        convo.status = 'closed'
+    }
+    else if(String(convo.supervisorId) === String(req.userId)){
+        convo.status = 'closed'
+    }else{
+        return res.status(403).json({
+            success:false,
+            error:"Forbidden, insufficient permissions"
+        })
+    }
+    
+   
+
+   const updatedConvo =  await convo.save();
+
+    return res.status(200).json({
+  "success": true,
+  "data": {
+    "conversationId": updatedConvo._id,
+    "status": updatedConvo.status
+  }
+})
+
+}
+export const getConvo = async(req: Request<{id:string}>, res: Response) => {
+    
+    let isAllowed = false;
+    const {id} = req.params
+    if(!id){
+         return res.status(400).json({
+            success:false,
+            error:"Invalid request schema"
+        })
+    }
+
+  
+    if(!mongoose.Types.ObjectId.isValid(id)){
+        return res.status(400).json({
+            success:false,
+            error:"Invalid request schema"
+        })
+    } 
+    
+    const convo = await connectionModal.findById(id);
+
+    if(!convo){
+         return res.status(404).json({
+            success:false,
+            error:"Conversation not found"
+        })
+    }
+    
+
+    if(String(convo.agentId) === String(req.userId) || 
+       String(convo.candidateId) === String(req.userId) ||
+       String(convo.supervisorId) === String(req.userId) ||
+        req.role === 'admin'){
+        isAllowed = true;
+  }
+    if(!isAllowed){
+      return res.status(403).json({
+          success:false,
+          error:"Forbidden, insufficient permissions"
+      })
+  }
+
+  return res.status(200).json({
+    "success": true,
+  "data": {
+    "_id": convo._id,
+    "status": convo.status,
+    "agentId": convo.agentId,
+    "supervisorId": convo.supervisorId,
+    "candidateId": convo.candidateId,
+    "messages": [
+    //   {
+    //     "senderId": "cand1",
+    //     "senderRole": "candidate",
+    //     "content": "Hi, I need help",
+    //     "createdAt": "2025-03-11T10:30:00.000Z"
+    //   }
+    ]
+  }
+  })
+   
+       }
+   
